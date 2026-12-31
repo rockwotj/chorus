@@ -3167,15 +3167,16 @@ checksum = "0c790de23124f9ab44544d7ac05d60440adc586479ce501c1d6d7da3cd8c9cf5"
 
 [[package]]
 name = "slatedb"
-version = "0.18.1"
+version = "0.19.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "371b0832486277108a130202eb2ce404e5ac426edd1490b5b973ca2d561b6055"
+checksum = "238766384428bce0908259281bc51d12b1cf9c33d65acde821e5ce9b7eec36b5"
 dependencies = [
  "async-channel",
  "async-trait",
  "atomic",
  "backon",
  "bitflags 2.13.2",
+ "bytemuck",
  "bytes",
  "chrono",
  "crc32fast",
@@ -3187,7 +3188,6 @@ dependencies = [
  "flatbuffers",
  "futures",
  "log",
- "lru",
  "object_store",
  "ouroboros",
  "parking_lot",
@@ -3207,14 +3207,13 @@ dependencies = [
  "ulid",
  "url",
  "uuid",
- "walkdir",
 ]
 
 [[package]]
 name = "slatedb-common"
-version = "0.18.1"
+version = "0.19.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "4c6758f235603647a9a689d827852222d475e2011b1ea32d62d87d0808881f63"
+checksum = "d5af06b136b7bf12c5fa52f466bbeecc17670c3ac6c8ccd38337caed8ac80519"
 dependencies = [
  "async-trait",
  "bytes",
@@ -3232,9 +3231,9 @@ dependencies = [
 
 [[package]]
 name = "slatedb-mirror"
-version = "0.18.1"
+version = "0.19.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "f36b72ff54ab4f3ec6014f9aa316c6953d5c1ea1606534418081d7de76c6cb66"
+checksum = "548786463a12def9ded4536f28edfb73722b5a7eb33c43baae82d40b537c2e21"
 dependencies = [
  "async-trait",
  "backon",
@@ -3256,9 +3255,9 @@ dependencies = [
 
 [[package]]
 name = "slatedb-txn-obj"
-version = "0.18.1"
+version = "0.19.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "6fca84a01520f0ed924133792ece98ac1768be50bb5785db2487c63cf17a12c5"
+checksum = "7acf8607e5b8cb53a473c08a261c829e84b9b96e6ae225cea5b09c0c94e4fd37"
 dependencies = [
  "async-trait",
  "bytes",

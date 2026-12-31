@@ -37,7 +37,7 @@ prost-types.workspace = true
 serde.workspace = true
 serde_json = { workspace = true, optional = true }
 sha2.workspace = true
-slatedb = { version = ">=0.18", default-features = false, optional = true }
+slatedb = { version = "0.19", default-features = false, optional = true }
 thiserror.workspace = true
 tokio.workspace = true
 tokio-stream.workspace = true

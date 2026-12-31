@@ -127,6 +127,7 @@ async fn slatedb_reopens_atomic_batches_and_deletes_without_l0_flush() {
     let mut recovered = direct_writer(&volume, 0).await;
     let batches = replay(&mut recovered).await;
     assert_eq!(batches.len(), 2);
+    assert!(batches.iter().all(|batch| batch.writer_epoch.is_none()));
     assert_eq!(batches[0].last_consumed_wal_file_id, 1);
     assert_eq!(batches[1].last_consumed_wal_file_id, 2);
     assert_eq!(batches[1].rows.len(), 3);
@@ -508,7 +509,10 @@ async fn a_flush_barrier_does_not_include_later_appends() {
         .await
         .unwrap()
         .unwrap();
-    let mut later = result.wal_writer.flush().await.unwrap().completion;
+    let mut later = tokio::time::timeout(Duration::from_secs(1), result.wal_writer.request_flush())
+        .await
+        .unwrap()
+        .unwrap();
     assert!(tokio::time::timeout(Duration::from_millis(30), &mut later)
         .await
         .is_err());
