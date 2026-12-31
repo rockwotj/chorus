@@ -291,3 +291,27 @@ async fn disconnected_notification_consumer_rejects_further_admission() {
     assert!(writer.status().is_err());
     assert!(writer.close().await.is_err());
 }
+
+#[tokio::test]
+async fn barriers_wait_for_flush_and_close_listeners() {
+    use futures::FutureExt;
+    let observer = Observer::new(0);
+    let callback = observer.clone();
+    observer
+        .subscribe(Arc::new(move |event| {
+            let target = match event {
+                WalEvent::WalFlushed(_) => 1,
+                WalEvent::WalClosed(_) => 2,
+            };
+            assert!(callback.barrier(target).now_or_never().is_none());
+        }))
+        .unwrap();
+    observer.committed(&progress::Position {
+        wal_id: 1,
+        seq: 7,
+        total_rows: 1,
+    });
+    observer.barrier(1).await.unwrap();
+    observer.close(WalError::Closed);
+    assert!(matches!(observer.barrier(2).await, Err(WalError::Closed)));
+}

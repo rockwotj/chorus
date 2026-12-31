@@ -688,3 +688,37 @@ async fn gc_keeps_live_history_bounded_across_more_than_one_directory_of_rotatio
     assert_eq!(batches[15].rows, vec![row(600)]);
     recovered.wal_writer.close().await.unwrap();
 }
+
+#[tokio::test]
+async fn closing_before_replay_drains_the_tail_without_starting_gc() {
+    let (_servers, wal, mut old) = seeded(0).await;
+    old.wal_writer.close().await.unwrap();
+    let mut writer = unreplayed(&wal, 0).await;
+    writer.wal_writer.close().await.unwrap();
+    drop(writer.wal_writer);
+    let mut ids = Vec::new();
+    while let Some(batch) = writer.replay_iterator.next().await.unwrap() {
+        ids.push(batch.last_consumed_wal_file_id);
+    }
+    assert_eq!(ids, (1..=16).collect::<Vec<_>>());
+    assert!(writer.replay_iterator.next().await.unwrap().is_none());
+    assert!(matches!(
+        wal.collect(vec![], Duration::ZERO, false).await,
+        Err(WalError::Closed)
+    ));
+}
+
+#[tokio::test]
+async fn db_flush_and_all_checkpoint_publish_durability() {
+    let (_servers, volume) = volume().await;
+    let db = open(&volume, Arc::new(InMemory::new())).await;
+    let first = db.put(b"key", b"first").await.unwrap();
+    db.flush().await.unwrap();
+    assert_eq!(db.status().durable_seq, first.seqnum());
+    let second = db.put(b"key", b"second").await.unwrap();
+    db.create_checkpoint(CheckpointScope::All, &CheckpointOptions::default())
+        .await
+        .unwrap();
+    assert_eq!(db.status().durable_seq, second.seqnum());
+    close(&db).await;
+}

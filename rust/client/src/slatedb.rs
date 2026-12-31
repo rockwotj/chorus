@@ -215,12 +215,22 @@ impl WalIterator for Replay {
         if let Some(error) = &self.failure {
             return Err(error.clone());
         }
+        // SlateDB closes the writer before replay when WAL writes are disabled.
+        // A cancelled next() instead loses its startup guard with ready still
+        // present. Never resume that partially consumed recovery.
+        if self.ready.is_none() {
+            return Ok(None);
+        }
+        if self.startup.is_none() {
+            return Err(WalError::Closed);
+        }
         if let Err(status) = self.observer.status() {
-            let error = WalError::from(status);
-            if let Some(startup) = self.startup.take() {
-                startup.complete(Err(error.clone()));
+            if !matches!(status.closed_reason, Some(WalError::Closed)) {
+                let error = WalError::from(status);
+                self.startup.take().unwrap().complete(Err(error.clone()));
+                self.failure = Some(error.clone());
+                return Err(error);
             }
-            return Err(error);
         }
         let Some(recovery) = self.recovery.as_mut() else {
             return Ok(None);
@@ -248,6 +258,11 @@ impl WalIterator for Replay {
                 // The writer may start only after the complete fixed replay
                 // range has been consumed. Keep no second copy of replay data.
                 let recovery = self.recovery.take().unwrap();
+                if self.ready.as_ref().unwrap().is_closed() {
+                    self.ready = None;
+                    startup.take().unwrap().complete(Err(WalError::Closed));
+                    return Ok(None);
+                }
                 match recovery.start(self.config.clone()).await.map_err(wal_error) {
                     Ok(handle) => {
                         let started = StartedHandle {
@@ -315,7 +330,7 @@ struct Notifications {
 struct Observer {
     state: Arc<Mutex<State>>,
     events: Arc<Mutex<Notifications>>,
-    changed: watch::Sender<()>,
+    published: watch::Sender<(u64, Option<WalError>)>,
 }
 
 impl Observer {
@@ -334,7 +349,7 @@ impl Observer {
                 committed_rows: 0,
             })),
             events: Arc::new(Mutex::new(Notifications::default())),
-            changed: watch::channel(()).0,
+            published: watch::channel((last_flushed_wal_id, None)).0,
         }
     }
 
@@ -408,24 +423,28 @@ impl Observer {
             for listener in notification.1 {
                 listener(notification.0.clone());
             }
-            self.changed.send_replace(());
+            // SlateDB advances its durable sequence in the callback. Publish
+            // this event's snapshot only after listeners finish, even if a
+            // reentrant callback already queued a later event.
+            let (WalEvent::WalFlushed(status) | WalEvent::WalClosed(status)) = notification.0;
+            self.published
+                .send_replace((status.last_flushed_wal_id, status.closed_reason));
         }
     }
 
     fn barrier(&self, wal_id: u64) -> FlushResultFuture {
-        let observer = self.clone();
-        let mut changed = self.changed.subscribe();
+        let mut published = self.published.subscribe();
         Box::pin(async move {
             loop {
-                let status = observer.state.lock().unwrap().status.clone();
+                let (durable, closed) = published.borrow_and_update().clone();
                 // A barrier completed before a subsequent close stays successful.
-                if status.last_flushed_wal_id >= wal_id {
+                if durable >= wal_id {
                     return Ok(());
                 }
-                if let Some(error) = status.closed_reason {
+                if let Some(error) = closed {
                     return Err(error);
                 }
-                changed.changed().await.map_err(|_| WalError::Closed)?;
+                published.changed().await.map_err(|_| WalError::Closed)?;
             }
         })
     }
