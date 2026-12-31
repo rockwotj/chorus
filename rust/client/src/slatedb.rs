@@ -73,7 +73,7 @@ use tokio::task::JoinHandle;
 
 use crate::{Error, ReadOnlyConfig, Recovery, SegmentedVolume, WalEngineConfig, WalSeqNo};
 
-/// A SlateDB WAL initializer, reader, and collector for a dedicated Chorus volume.
+/// A SlateDB WAL initializer and collector for a dedicated Chorus volume.
 ///
 /// Construction does no I/O. SlateDB first fences its manifest, then calls this
 /// initializer to fence Chorus and resolve replay, then checks its manifest
