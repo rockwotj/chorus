@@ -167,16 +167,17 @@ records; resnapshot that replica before reopening it at a newer checkpoint.
 
 The opt-in `slatedb` feature provides
 `chorus_client::slatedb::ChorusWal`, implementing SlateDB's pluggable WAL writer,
-startup replay, reader, and garbage-collection interfaces. It is disabled by default; the default build
+startup replay, and garbage collection. Read-only operations are unsupported.
+The feature is disabled by default. The default build
 does not compile SlateDB or enable its object-store providers/caches.
 
-The adapter targets SlateDB 0.16. Applications must depend on the same SlateDB
+The adapter targets SlateDB 0.19. Applications must depend on the same SlateDB
 minor version to share the trait types:
 
 ```toml
 [dependencies]
 chorus-client = { path = "path/to/chorus/rust/client", features = ["slatedb"] }
-slatedb = { version = "0.16", default-features = false }
+slatedb = { version = "0.19", default-features = false }
 ```
 
 Create a dedicated `SegmentedVolume` using the storage setup below, then pass
@@ -229,9 +230,11 @@ merge operands, sequence numbers, and optional creation/expiry timestamps. A
 versioned binary envelope is independent of SlateDB's SST encoding. Record index
 `n` maps to WAL file ID `n + 1`; SlateDB's `replay_after_wal_id` consequently maps
 directly to Chorus's inclusive recovery checkpoint. Replay streams one batch at
-a time, and the engine starts after replay finishes, making GC available even
-before the first append. Append admission is
-pipelined and ordered quorum completions drive durability notifications. Flush
+a time. Each batch belongs to one writer. Replay reports `writer_epoch: None`
+because the record format does not store SlateDB's manifest epoch. The engine
+starts after replay finishes, making GC available even before the first append.
+Append admission is pipelined. Ordered quorum completions drive durability
+notifications. Flush
 is a barrier over preceding admissions; it does not force segment rotation.
 
 Fencing follows SlateDB's manifest-fence / Chorus-recovery / manifest-recheck

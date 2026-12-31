@@ -25,7 +25,7 @@
 //! Do not run Chorus recovery/maintenance tools concurrently with the database:
 //! those tools claim a new writer epoch and fence the database.
 //!
-//! The adapter targets the SlateDB 0.16 pluggable-WAL traits.
+//! The adapter targets the SlateDB 0.19 pluggable-WAL traits.
 //!
 //! # Usage
 //!
@@ -238,6 +238,9 @@ impl WalIterator for Replay {
                 self.observer.state.lock().unwrap().status.last_flushed_seq = Some(seq);
                 Ok(Some(WalRows {
                     rows,
+                    // The batch format has no SlateDB manifest epoch. Chorus
+                    // fencing epochs belong to a separate sequence.
+                    writer_epoch: None,
                     last_consumed_wal_file_id: record.seqno.record_index + 1,
                 }))
             }),
